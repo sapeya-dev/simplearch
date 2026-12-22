@@ -2,20 +2,33 @@
 
 **Turn a bare Arch Linux install into a complete daily-driver desktop — pick every layer yourself, get one generated setup script.** For people installing Arch who want a guided `archinstall` walkthrough plus an à-la-carte post-install selector (GPU drivers, desktop, packages, services, dotfiles) instead of a pre-baked distro profile.
 
-**Live site: [simplearch.live](https://simplearch.live)** · Pre-install guide: [simplearch.live/guides/simplearch-guide](https://simplearch.live/guides/simplearch-guide/index.html)
+**Live site: [simplearch.live](https://simplearch.live)** · Pre-install guide: [simplearch.live/guides/simplearch-guide](https://simplearch.live/guides/simplearch-guide/)
 
-[![Catalog drift check and tests](https://github.com/snowfox-rubait/simplearch/actions/workflows/catalog-and-tests.yml/badge.svg)](https://github.com/snowfox-rubait/simplearch/actions/workflows/catalog-and-tests.yml)
+[![Catalog compile and tests](https://github.com/snowfox-rubait/simplearch/actions/workflows/catalog-and-tests.yml/badge.svg)](https://github.com/snowfox-rubait/simplearch/actions/workflows/catalog-and-tests.yml)
 [![Deploy to Cloudflare Pages](https://github.com/snowfox-rubait/simplearch/actions/workflows/deploy.yml/badge.svg)](https://github.com/snowfox-rubait/simplearch/actions/workflows/deploy.yml)
 
 ![SimpleArch post-install selector](docs/screenshots/selector.png)
 
 *The post-install selector at [simplearch.live](https://simplearch.live) (captured 2026-12-17).*
 
+## Two ways to contribute
+
+SimpleArch is split into two repos — pick the one that matches your change:
+
+| You want to change… | Go to |
+| --- | --- |
+| Packages, categories, the pre-install guide, guide screenshots | [simplearch-content](https://github.com/snowfox-rubait/simplearch-content) |
+| Selector UI, script generation, API/Functions, tests, deploy | **This repo** (website/source) |
+
+Content is consumed at build time: CI checks out `simplearch-content` and
+compiles its catalog into this site, and a content merge triggers a
+redeploy. The live site never fetches content at runtime.
+
 ## Quickstart (using SimpleArch)
 
 No install needed — it runs in the browser and generates a shell script for your new Arch system:
 
-1. **Installing Arch first?** Follow the [pre-install guide](https://simplearch.live/guides/simplearch-guide/index.html), which walks through the official `archinstall` with the **Minimal** profile, step by step with screenshots.
+1. **Installing Arch first?** Follow the [pre-install guide](https://simplearch.live/guides/simplearch-guide/), which walks through the official `archinstall` with the **Minimal** profile, step by step with screenshots.
 2. **Pick your setup** in the [selector](https://simplearch.live): 42 categories (installation mode, GPU drivers, compositor/DE, bar, launcher, terminal, audio, and more), each package with pros/cons. Start from the recommended defaults or clear everything and choose à la carte.
 3. **Generate the script.** You get a one-line `curl … | bash` command for a bare TTY (hosted on Cloudflare KV, expires in 24 hours) and/or a downloadable `simplearch-install.sh`.
 4. **Read the script before running it** on your machine — it installs packages, enables services, and writes dotfiles (with `.bak` backups). Then run it on the fresh Arch install.
@@ -50,7 +63,7 @@ SimpleArch is a dual-layer platform for Arch Linux providing:
 - **GPU Driver Resolution:** Because `archinstall` Minimal includes no display drivers, SimpleArch detects and installs the complete graphics stack for Intel, AMD, NVIDIA (DKMS or Open), or Virtual Machines.
 - **Safe, Non-Destructive Dotfiles:** Baseline configs pulled from Haw's modular GitHub repo with automatic `.bak1`, `.bak2` backups.
 - **Headless TTY Delivery:** Client-side script generation with instant copy-paste here-doc or downloadable `.sh` for bare Arch consoles without a web browser.
-- **Decentralized Contributor Workflow:** Community members can submit new packages by following [`package-template/`](package-template/README.md): copy [`metadata.json`](package-template/metadata.json) (one `PackageItem`) into the right `data/categories/*.json` file, put screenshots under `public/media/<package-id>/`, and submit a PR (or attach the filled template to a GitHub Issue).
+- **Decentralized Contributor Workflow:** Community members submit new packages in the [simplearch-content](https://github.com/snowfox-rubait/simplearch-content) repo, following its `package-template/`: copy `metadata.json` (one `PackageItem`) into the right `categories/*.json` file and submit a PR there (or attach the filled template to a GitHub Issue). Merging content auto-redeploys this site.
 
 ---
 
@@ -65,15 +78,11 @@ simplearch/
 │   ├── screenshots/                   # README screenshots of the live site
 │   ├── reference/                     # Post-install handbook & desktop architecture guide
 │   └── archive/                       # Superseded spec, package research, guide source text
-├── data/
-│   └── categories/                    # File-driven categories (42 independent JSON definitions)
 ├── functions/                         # Cloudflare Pages Functions (Edge API & KV 24-hr script delivery)
 │   ├── api/script.ts                  # POST /api/script (Stores in KV, returns short code)
 │   └── s/[id]/install.sh.ts           # GET /s/:id/install.sh (Streams raw bash script)
-├── guides/
-│   └── simplearch-guide/              # Layer 1: Standalone Pure Dark Mode Pre-Install Guide Site
 ├── scripts/
-│   └── compile-catalog.mjs            # Auto-discovers and compiles data/categories/*.json
+│   └── compile-catalog.mjs            # Compiles simplearch-content categories/*.json -> src/data/catalog.json
 ├── tests/
 │   └── logic.test.ts                  # Automated unit test suite (10/10 tests)
 └── src/                               # Layer 2: Next.js Interactive Selector & Script Engine
@@ -93,7 +102,7 @@ simplearch/
 - [Comprehensive Findings & Technical Decisions](docs/SIMPLEARC_FINDINGS.md)
 - [Post-Install Master Handbook](docs/reference/Arch_Linux_Post_Install_Master_Handbook.md)
 - [Pre-Install Guide Walkthrough Text (archived)](docs/archive/archinstall_guide_for_simplearch_website.md)
-- [Contributor Submission Template](package-template/README.md)
+- [Contributor Submission Template](https://github.com/snowfox-rubait/simplearch-content/blob/main/package-template/README.md) (in simplearch-content)
 - [SimpleArch Specification v6 (archived)](docs/archive/simplearch_v6.md)
 - [Documentation index](docs/README.md)
 
@@ -105,6 +114,7 @@ Prerequisite: Node.js 22 (the version CI uses) with npm.
 
 ```bash
 git clone https://github.com/snowfox-rubait/simplearch.git
+git clone https://github.com/snowfox-rubait/simplearch-content.git   # catalog + guide content, beside this repo
 cd simplearch
 npm ci          # install exact dependencies from package-lock.json
 npm run dev     # local dev server (Next.js selector); compiles the catalog first
@@ -112,14 +122,14 @@ npm test        # unit tests (catalog, script engine, Pages Functions)
 npm run build   # production static export to out/ (also copies the guide in)
 ```
 
-To preview the standalone Pre-Install Guide site, open `guides/simplearch-guide/index.html` in any web browser.
+To preview the standalone Pre-Install Guide site, open `../simplearch-content/guides/simplearch-guide/index.html` in any web browser. (Content path override: `SIMPLEARCH_CONTENT_DIR`.)
 
-`src/data/catalog.json` is generated from `data/categories/*.json` by `scripts/compile-catalog.mjs` (run automatically on `npm run dev` / `npm run build`) and is committed deliberately, so a fresh clone works with no build step. CI recompiles it and fails if the committed copy has drifted from `data/categories/` (ignoring the `generatedAt` timestamp).
+`src/data/catalog.json` is generated from the content repo's `categories/*.json` by `scripts/compile-catalog.mjs` (run automatically via the `predev` / `prebuild` / `pretest` npm hooks) and is gitignored — the content repo is the single source of truth, so a catalog change there needs no matching commit here. Bare `npx next build` or `wrangler pages dev` skip the npm hooks, so run `node scripts/compile-catalog.mjs` first in that case.
 
 ### CI and deployment
 
-- **CI** ([`.github/workflows/catalog-and-tests.yml`](.github/workflows/catalog-and-tests.yml)): on every PR and push to `main` — catalog drift check plus `npm test`.
-- **Deploy** ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): on push to `main` (or manual dispatch) — `npm run build`, then `wrangler pages deploy` to the Cloudflare Pages project `simplearch`, serving [simplearch.live](https://simplearch.live). The Pages project is Direct Upload (no git integration), so deploys run from CI; it needs the `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` repo secrets and skips with a warning without them.
+- **CI** ([`.github/workflows/catalog-and-tests.yml`](.github/workflows/catalog-and-tests.yml)): on every PR and push to `main` — catalog compile plus lint and `npm test`.
+- **Deploy** ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): on push to `main`, manual dispatch, or a `content-updated` dispatch from simplearch-content — `npm run build`, then `wrangler pages deploy` to the Cloudflare Pages project `simplearch`, serving [simplearch.live](https://simplearch.live). The Pages project is Direct Upload (no git integration), so deploys run from CI; it needs the `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` repo secrets and skips with a warning without them.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contributor workflow.
 

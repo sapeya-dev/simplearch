@@ -11,20 +11,70 @@ import {
   pruneInvalidSelections
 } from "../src/lib/catalogLoader";
 import { generateInstallScript } from "../src/lib/scriptEngine";
-import { nextFocusIndex } from "../src/lib/focusTrap";
+import { isTrapFocusable, nextFocusIndex } from "../src/lib/focusTrap";
 import { compileCatalog } from "../scripts/compile-catalog.mjs";
 import { onRequestPost } from "../functions/api/script";
 import { onRequestGet } from "../functions/s/[id]/install.sh";
 
-// catalog content lives in the simplearch-content repo (beside this
+// Catalog content lives in the simplearch-content repo (beside this
 // clone locally, content/ in CI via SIMPLEARCH_CONTENT_DIR).
 const CONTENT_DIR = process.env.SIMPLEARCH_CONTENT_DIR
   ? path.resolve(process.env.SIMPLEARCH_CONTENT_DIR)
   : path.resolve("..", "simplearch-content");
 
+function fakeControl(options: {
+  rects?: number;
+  disabled?: boolean;
+} = {}) {
+  const attributes = new Map<string, string>();
+  if (options.disabled) attributes.set("disabled", "");
+  return {
+    getClientRects: () => ({ length: options.rects ?? 1 }),
+    hasAttribute: (name: string) => attributes.has(name),
+    getAttribute: (name: string) => attributes.get(name) ?? null,
+  } as unknown as HTMLElement;
+}
+
+describe("script modal focus trap", () => {
+  it("skips hidden and disabled controls in both Tab directions", () => {
+    const first = fakeControl();
+    const hidden = fakeControl();
+    const zeroRects = fakeControl({ rects: 0 });
+    const disabled = fakeControl({ disabled: true });
+    const last = fakeControl();
+
+    const candidates = [
+      { el: first, visibility: "visible" },
+      { el: hidden, visibility: "hidden" },
+      { el: zeroRects, visibility: "visible" },
+      { el: disabled, visibility: "visible" },
+      { el: last, visibility: "visible" },
+    ];
+    const focusable = candidates
+      .filter(({ el, visibility }) => isTrapFocusable(el, visibility))
+      .map(({ el }) => el);
+
+    assert.deepEqual(focusable, [first, last]);
+
+    // The browser's own tab order walks the filtered list, so the hidden and
+    // disabled controls between them are skipped in both directions.
+    const nextTabbable = (active: HTMLElement, shift: boolean) => {
+      const index = focusable.indexOf(active);
+      return focusable[index + (shift ? -1 : 1)];
+    };
+    assert.equal(nextTabbable(first, false), last);
+    assert.equal(nextTabbable(last, true), first);
+
+    // The trap itself does not block the key press in either direction: an
+    // edge is handled by nextFocusIndex, a middle position stays native.
+    assert.equal(nextFocusIndex(focusable.length, 0, false), null);
+    assert.equal(nextFocusIndex(focusable.length, 1, true), null);
+  });
+});
+
 describe("SimpleArch File-Driven Logic Test Suite", () => {
   it("keeps the package template category table in sync with category files", () => {
-    const categoriesDir = path.resolve("./data/categories");
+    const categoriesDir = path.join(CONTENT_DIR, "categories");
     const expected = fs.readdirSync(categoriesDir)
       .filter((name) => name.endsWith(".json"))
       .map((name) => {
@@ -33,7 +83,7 @@ describe("SimpleArch File-Driven Logic Test Suite", () => {
       })
       .sort();
 
-    const readme = fs.readFileSync("./package-template/README.md", "utf8");
+    const readme = fs.readFileSync(path.join(CONTENT_DIR, "package-template", "README.md"), "utf8");
     const section = readme.split("## 1. Pick the category file")[1]?.split("\n## 2.")[0];
     assert.ok(section, "Package template category table section not found");
     const rows = section.split("\n")
@@ -42,7 +92,7 @@ describe("SimpleArch File-Driven Logic Test Suite", () => {
       .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim().replace(/^`|`$/g, "")).join(" | "))
       .sort();
 
-    assert.deepEqual(rows, expected, "Package template category table differs from data/categories");
+    assert.deepEqual(rows, expected, "Package template category table differs from content categories/");
   });
 
 it("keeps the package template in sync with the PackageItem schema", () => {
@@ -107,7 +157,7 @@ it("keeps the package template in sync with the PackageItem schema", () => {
   });
 
   it("should handle dynamic category addition and deletion seamlessly", () => {
-    const categoriesDir = path.resolve("./data/categories");
+    const categoriesDir = path.join(CONTENT_DIR, "categories");
     const testCatFile = path.join(categoriesDir, "99-test-custom-widget.json");
 
     // 1. Create a brand new custom category file
@@ -171,7 +221,7 @@ it("keeps the package template in sync with the PackageItem schema", () => {
   });
 
   it("should gracefully handle malformed JSON files without crashing", () => {
-    const categoriesDir = path.resolve("./data/categories");
+    const categoriesDir = path.join(CONTENT_DIR, "categories");
     const malformedFile = path.join(categoriesDir, "99-broken-syntax.json");
 
     try {
