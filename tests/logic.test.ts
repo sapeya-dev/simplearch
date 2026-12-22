@@ -16,6 +16,12 @@ import { compileCatalog } from "../scripts/compile-catalog.mjs";
 import { onRequestPost } from "../functions/api/script";
 import { onRequestGet } from "../functions/s/[id]/install.sh";
 
+// catalog content lives in the simplearch-content repo (beside this
+// clone locally, content/ in CI via SIMPLEARCH_CONTENT_DIR).
+const CONTENT_DIR = process.env.SIMPLEARCH_CONTENT_DIR
+  ? path.resolve(process.env.SIMPLEARCH_CONTENT_DIR)
+  : path.resolve("..", "simplearch-content");
+
 describe("SimpleArch File-Driven Logic Test Suite", () => {
   it("keeps the package template category table in sync with category files", () => {
     const categoriesDir = path.resolve("./data/categories");
@@ -48,7 +54,7 @@ it("keeps the package template in sync with the PackageItem schema", () => {
 
     // Maintainer-managed fields the template README tells submitters to leave out.
     const maintainerManaged = new Set(["isOmarchyDefault", "defaultConfigRepo", "dotfiles"]);
-    const template = JSON.parse(fs.readFileSync("./package-template/metadata.json", "utf8"));
+    const template = JSON.parse(fs.readFileSync(path.join(CONTENT_DIR, "package-template", "metadata.json"), "utf8"));
     const missing = fields.filter((field) => !maintainerManaged.has(field) && !(field in template));
 
     assert.deepEqual(missing, [], `Package template metadata.json is missing PackageItem fields: ${missing.join(", ")}`);
